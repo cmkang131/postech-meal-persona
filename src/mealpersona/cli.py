@@ -1,0 +1,91 @@
+"""실행 명령.
+
+    mealpersona build 엑셀경로        # 엑셀 -> data/personas.csv
+    mealpersona choice [20=70000 ...] # 가격 넣고 학생별 선택 계산
+    mealpersona segments              # 세그먼트 요약 + 회귀
+"""
+import argparse
+import csv
+from collections import Counter
+
+from .config import load_config, ROOT
+from . import persona, choice, segments
+
+
+def rel(path):
+    try:
+        return path.relative_to(ROOT)
+    except ValueError:
+        return path
+
+
+def parse_prices(items):
+    prices = {}
+    for s in items:
+        q, p = s.split('=')
+        prices[int(q)] = int(p.replace(',', ''))
+    return prices
+
+
+def cmd_build(args, cfg):
+    students, coef, dept = persona.read_excel(args.excel)
+    n0, a = persona.make_n0_a(students, coef, dept, **cfg['persona'])
+    out = cfg['paths']['personas']
+    persona.save_csv(out, students, n0, a)
+    print(f'{len(students)}명 저장 -> {rel(out)}')
+    print(f'평균 n0 {n0.mean():.1f}끼, 평균 a {a.mean():,.0f}원')
+
+
+def cmd_choice(args, cfg):
+    prices = parse_prices(args.prices) if args.prices else cfg['choice']['current_prices']
+    rows, n0, a = persona.load_csv(cfg['paths']['personas'])
+    picks, eat = choice.choose(a, n0, prices, cfg['choice']['single_price'])
+
+    out = cfg['paths']['choice_result']
+    with open(out, 'w', newline='', encoding='utf-8-sig') as f:
+        w = csv.writer(f)
+        w.writerow(['ID', '과정', '거주', 'n0', 'a', '선택', '학식끼니'])
+        for r, c, m in zip(rows, picks, eat):
+            w.writerow([r['ID'], r['과정'], r['거주'], r['n0'], r['a'], c, int(m)])
+
+    print('가격:', ', '.join(f'{q}식 {p:,}원' for q, p in sorted(prices.items())),
+          f'/ 단품 {cfg["choice"]["single_price"]:,}원')
+    print(f'전체 {len(picks)}명')
+    for name, c in Counter(picks).most_common():
+        print(f'  {name}: {c}명 ({100 * c / len(picks):.1f}%)')
+    print('거주별')
+    for g, t in choice.share_table(rows, picks, '거주', segments.RESIDENCE).items():
+        print(f'  {g}: ' + ', '.join(f'{k} {v:.1f}%' for k, v in sorted(t.items(), key=lambda x: -x[1])))
+    print(f'학생별 결과 -> {rel(out)}')
+
+
+def cmd_segments(args, cfg):
+    rows, n0, a = persona.load_csv(cfg['paths']['personas'])
+    for key, groups in (('거주', segments.RESIDENCE), ('과정', segments.COURSE)):
+        print(f'[{key}별] 인원 / 평균 n0 / 평균 a / n0<20 비율')
+        for g, s in segments.group_summary(rows, n0, a, key, groups).items():
+            print(f"  {g}: {s['n']}명, {s['n0']:.1f}끼, {s['a']:,.0f}원, {s['under20']:.1f}%")
+    print(f'  전체: {len(rows)}명, {n0.mean():.1f}끼, {a.mean():,.0f}원, {100 * (n0 < 20).mean():.1f}%')
+    for label, y, fmt in (('n0 (끼)', n0, '{:+.1f}'), ('a (원)', a, '{:+.0f}')):
+        coef, r2 = segments.regression(rows, y)
+        print(f'\n[회귀 {label}] R2 = {r2:.3f}  (거주는 자취 기준, 학과 더미 포함)')
+        for k, v in coef.items():
+            print(f'  {k}: ' + fmt.format(v))
+
+
+def main():
+    p = argparse.ArgumentParser(prog='mealpersona')
+    p.add_argument('--config', help='설정 파일 (기본: config.yaml)')
+    sub = p.add_subparsers(dest='cmd', required=True)
+    b = sub.add_parser('build', help='엑셀에서 페르소나 CSV 만들기')
+    b.add_argument('excel')
+    c = sub.add_parser('choice', help='가격 넣고 학생별 선택 계산')
+    c.add_argument('prices', nargs='*', help='식수=가격, 예: 20=70000 30=121500')
+    sub.add_parser('segments', help='세그먼트 요약과 회귀')
+    args = p.parse_args()
+    cfg = load_config(args.config)
+    {'build': cmd_build, 'choice': cmd_choice, 'segments': cmd_segments}[args.cmd](args, cfg)
+
+
+if __name__ == '__main__':
+    main()

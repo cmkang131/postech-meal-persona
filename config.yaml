@@ -1,0 +1,18 @@
+# 모형에 들어가는 가정값. 설문 결과가 나오면 여기 숫자만 바꾸면 됨
+# (특성별 계수와 학과 보정은 팀 엑셀의 '생성규칙' 시트에서 읽음)
+
+persona:
+  days: 22          # [가정] 한 달 학식 운영일. n0 = days × (점심+저녁+아침 확률)
+  a_min: 4000       # [가정] 첫 끼 지불의향 하한 (원)
+  a_max: 9500       # [가정] 첫 끼 지불의향 상한 (원)
+
+choice:
+  single_price: 6000   # 단품 한 끼 가격 (원)
+  current_prices:      # 현재 식권 가격 (식수: 가격). 명령에 가격을 안 넣으면 이걸 씀
+    20: 70000
+    30: 121500
+    45: 171900
+
+paths:
+  personas: data/personas.csv
+  choice_result: data/choice_result.csv
