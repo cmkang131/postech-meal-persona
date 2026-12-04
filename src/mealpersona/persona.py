@@ -62,13 +62,31 @@ def make_n0_a(students, coef, dept, days=22, a_min=4000, a_max=9500):
     return n0.astype(int), np.round(a).astype(int)
 
 
-def save_csv(path, students, n0, a):
+def budget_noise(n, seed):
+    """예산 개인차용 표준정규 난수. CSV에 저장해 두고 예산 계산할 때 씀."""
+    return np.random.default_rng(seed).standard_normal(n)
+
+
+def make_budget(rows, cfg):
+    """한 달 식비 예산(원). 가정값은 config.yaml의 budget 항목."""
+    out = []
+    for r in rows:
+        grade = '학부' if str(r['과정']).startswith('학부') else r['과정']
+        b = cfg['median'][grade] * cfg['residence'][r['거주']]
+        if int(r['가격민감']):
+            b *= cfg['price_sensitive']
+        b *= np.exp(cfg['spread'] * float(r['z예산']))
+        out.append(round(b, -3))   # 천 원 단위
+    return np.array(out)
+
+
+def save_csv(path, students, n0, a, z):
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
-        w.writerow(COLS + ['n0', 'a'])
-        for s, x, y in zip(students, n0, a):
-            w.writerow([s[c] for c in COLS] + [int(x), int(y)])
+        w.writerow(COLS + ['n0', 'a', 'z예산'])
+        for s, x, y, e in zip(students, n0, a, z):
+            w.writerow([s[c] for c in COLS] + [int(x), int(y), f'{e:.4f}'])
 
 
 def load_csv(path):

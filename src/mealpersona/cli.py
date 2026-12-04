@@ -8,6 +8,8 @@ import argparse
 import csv
 from collections import Counter
 
+import numpy as np
+
 from .config import load_config, ROOT
 from . import persona, choice, segments
 
@@ -30,8 +32,9 @@ def parse_prices(items):
 def cmd_build(args, cfg):
     students, coef, dept = persona.read_excel(args.excel)
     n0, a = persona.make_n0_a(students, coef, dept, **cfg['persona'])
+    z = persona.budget_noise(len(students), cfg['budget']['seed'])
     out = cfg['paths']['personas']
-    persona.save_csv(out, students, n0, a)
+    persona.save_csv(out, students, n0, a, z)
     print(f'{len(students)}명 저장 -> {rel(out)}')
     print(f'평균 n0 {n0.mean():.1f}끼, 평균 a {a.mean():,.0f}원')
 
@@ -39,17 +42,19 @@ def cmd_build(args, cfg):
 def cmd_choice(args, cfg):
     prices = parse_prices(args.prices) if args.prices else cfg['choice']['current_prices']
     rows, n0, a = persona.load_csv(cfg['paths']['personas'])
-    picks, eat = choice.choose(a, n0, prices, cfg['choice']['single_price'])
+    budget = persona.make_budget(rows, cfg['budget']) if cfg['budget']['use'] else None
+    picks, eat = choice.choose(a, n0, prices, cfg['choice']['single_price'], budget)
 
     out = cfg['paths']['choice_result']
     with open(out, 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
-        w.writerow(['ID', '과정', '거주', 'n0', 'a', '선택', '학식끼니'])
-        for r, c, m in zip(rows, picks, eat):
-            w.writerow([r['ID'], r['과정'], r['거주'], r['n0'], r['a'], c, int(m)])
+        w.writerow(['ID', '과정', '거주', 'n0', 'a', '월식비예산', '선택', '학식끼니'])
+        for i, (r, c, m) in enumerate(zip(rows, picks, eat)):
+            b = int(budget[i]) if budget is not None else ''
+            w.writerow([r['ID'], r['과정'], r['거주'], r['n0'], r['a'], b, c, int(m)])
 
     print('가격:', ', '.join(f'{q}식 {p:,}원' for q, p in sorted(prices.items())),
-          f'/ 단품 {cfg["choice"]["single_price"]:,}원')
+          f'/ 단품 {cfg["choice"]["single_price"]:,}원', '/ 예산 제약 ' + ('있음' if budget is not None else '없음'))
     print(f'전체 {len(picks)}명')
     for name, c in Counter(picks).most_common():
         print(f'  {name}: {c}명 ({100 * c / len(picks):.1f}%)')
@@ -61,11 +66,13 @@ def cmd_choice(args, cfg):
 
 def cmd_segments(args, cfg):
     rows, n0, a = persona.load_csv(cfg['paths']['personas'])
+    budget = persona.make_budget(rows, cfg['budget'])
     for key, groups in (('거주', segments.RESIDENCE), ('과정', segments.COURSE)):
-        print(f'[{key}별] 인원 / 평균 n0 / 평균 a / n0<20 비율')
-        for g, s in segments.group_summary(rows, n0, a, key, groups).items():
-            print(f"  {g}: {s['n']}명, {s['n0']:.1f}끼, {s['a']:,.0f}원, {s['under20']:.1f}%")
-    print(f'  전체: {len(rows)}명, {n0.mean():.1f}끼, {a.mean():,.0f}원, {100 * (n0 < 20).mean():.1f}%')
+        print(f'[{key}별] 인원 / 평균 n0 / 평균 a / n0<20 비율 / 월 식비 예산 중앙값')
+        for g, s in segments.group_summary(rows, n0, a, key, groups, budget).items():
+            print(f"  {g}: {s['n']}명, {s['n0']:.1f}끼, {s['a']:,.0f}원, {s['under20']:.1f}%, {s['budget']:,.0f}원")
+    print(f'  전체: {len(rows)}명, {n0.mean():.1f}끼, {a.mean():,.0f}원, {100 * (n0 < 20).mean():.1f}%, '
+          f'{np.median(budget):,.0f}원')
     for label, y, fmt in (('n0 (끼)', n0, '{:+.1f}'), ('a (원)', a, '{:+.0f}')):
         coef, r2 = segments.regression(rows, y)
         print(f'\n[회귀 {label}] R2 = {r2:.3f}  (거주는 자취 기준, 학과 더미 포함)')

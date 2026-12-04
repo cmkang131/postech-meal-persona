@@ -11,6 +11,8 @@ from mealpersona.config import load_config, ROOT
 cfg = load_config()
 rows, n0, a = persona.load_csv(cfg['paths']['personas'])
 NOW = cfg['choice']['current_prices']
+BUDGET = persona.make_budget(rows, cfg['budget'])
+SINGLE = cfg['choice']['single_price']
 
 
 def test_population():
@@ -19,15 +21,33 @@ def test_population():
     assert round(a.mean()) == 6314
 
 
-def test_current_price_choice():
-    picks, _ = choice.choose(a, n0, NOW, cfg['choice']['single_price'])
+def test_current_price_choice_no_budget():
+    picks, _ = choice.choose(a, n0, NOW, SINGLE)
     assert Counter(picks) == {'20식권': 2287, '미구매': 1324, '단품': 685}
 
 
+def test_current_price_choice_with_budget():
+    picks, _ = choice.choose(a, n0, NOW, SINGLE, BUDGET)
+    assert Counter(picks) == {'20식권': 2286, '미구매': 1324, '단품': 686}
+
+
+def test_budget():
+    assert np.median(BUDGET) == 346000
+    # 식권 가격이 예산보다 큰 학생 수
+    assert [(BUDGET < p).sum() for p in (70000, 121500, 171900)] == [2, 94, 401]
+
+
+def test_never_over_budget():
+    picks, eat = choice.choose(a, n0, {20: 70000, 30: 121500, 45: 171900}, SINGLE, BUDGET)
+    cost = np.array([NOW[int(p[:-2])] if p.endswith('식권') else (SINGLE * m if p == '단품' else 0)
+                     for p, m in zip(picks, eat)])
+    assert (cost <= BUDGET).all()
+
+
 def test_residence_table():
-    picks, _ = choice.choose(a, n0, NOW, cfg['choice']['single_price'])
+    picks, _ = choice.choose(a, n0, NOW, SINGLE, BUDGET)
     t = choice.share_table(rows, picks, '거주', ['RC', '기숙사', '자취', '기혼'])
-    expect = {'RC': (75.0, 1.4, 23.6), '기숙사': (74.3, 7.3, 18.4),
+    expect = {'RC': (74.8, 1.6, 23.6), '기숙사': (74.3, 7.3, 18.4),
               '자취': (11.9, 36.0, 52.1), '기혼': (1.7, 37.8, 60.5)}
     for g, (t20, single, none) in expect.items():
         assert round(t[g].get('20식권', 0), 1) == t20

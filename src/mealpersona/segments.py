@@ -7,13 +7,15 @@ TRAITS = ['외국인', '분반식사', '공연동아리', '운동동아리', '�
           '포카전선수', '랩점심', '아침습관', '맛민감', '배달선호', '식단관리', '가격민감', '요리']
 
 
-def group_summary(rows, n0, a, key, groups):
-    """그룹별 인원, 평균 n0, 평균 a, n0<20 비율."""
+def group_summary(rows, n0, a, key, groups, budget=None):
+    """그룹별 인원, 평균 n0, 평균 a, n0<20 비율, (예산 주면) 예산 중앙값."""
     out = {}
     for g in groups:
         i = np.array([r[key] == g for r in rows])
         out[g] = dict(n=int(i.sum()), n0=float(n0[i].mean()), a=float(a[i].mean()),
                       under20=float(100 * (n0[i] < 20).mean()))
+        if budget is not None:
+            out[g]['budget'] = float(np.median(budget[i]))
     return out
 
 

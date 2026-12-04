@@ -8,12 +8,16 @@
     단품   : 한 끼 가치가 단품 가격 이상인 동안만 사 먹음 -> V(k) - 단품가격*k
     q식권  : V(min(q, n0)) - 가격   (n0보다 많은 끼니는 버림)
 잉여가 가장 큰 것을 고름. 같으면 미구매 > 단품 > 작은 식권 순.
+
+예산(budget)을 주면
+    식권: 가격이 한 달 식비 예산보다 크면 고를 수 없음
+    단품: 예산으로 살 수 있는 끼니까지만 먹음
 """
 import numpy as np
 
 
-def choose(a, n0, prices, single_price=6000):
-    """학생별 선택 이름 리스트와 학식으로 먹는 끼니 수를 돌려줌."""
+def choose(a, n0, prices, single_price=6000, budget=None):
+    """학생별 선택 이름 리스트와 학식으로 먹는 끼니 수를 돌려줌. budget은 학생별 월 식비(원)."""
     a = np.asarray(a, float)
     n0 = np.asarray(n0, float)
     b = a / n0
@@ -23,13 +27,19 @@ def choose(a, n0, prices, single_price=6000):
         return a * n - b * n * n / 2
 
     k = np.clip(np.floor((a - single_price) / b + 0.5), 0, n0)  # 단품으로 먹는 끼니 수
+    if budget is not None:
+        budget = np.asarray(budget, float)
+        k = np.minimum(k, np.floor(budget / single_price))
 
     names = ['미구매', '단품']
     surplus = [np.zeros_like(a), V(k) - single_price * k]
     meals = [np.zeros_like(a), k]
     for q, p in sorted(prices.items()):
         names.append(f'{q}식권')
-        surplus.append(V(q) - p)
+        cs = V(q) - p
+        if budget is not None:
+            cs = np.where(p <= budget, cs, -np.inf)   # 예산 넘으면 못 삼
+        surplus.append(cs)
         meals.append(np.minimum(q, n0))
 
     best = np.argmax(np.stack(surplus), axis=0)
