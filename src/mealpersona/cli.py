@@ -3,6 +3,7 @@
     mealpersona build 엑셀경로        # 엑셀 -> data/personas.csv
     mealpersona choice [20=70000 ...] # 가격 넣고 학생별 선택 계산
     mealpersona segments              # 세그먼트 요약 + 회귀
+    mealpersona demand [20]           # q식권 시장 수요곡선 + 가격탄력성
 """
 import argparse
 import csv
@@ -80,6 +81,24 @@ def cmd_segments(args, cfg):
             print(f'  {k}: ' + fmt.format(v))
 
 
+def cmd_demand(args, cfg):
+    prices = cfg['choice']['current_prices']
+    q = args.q
+    p0 = prices[q]
+    rows, n0, a = persona.load_csv(cfg['paths']['personas'])
+    budget = persona.make_budget(rows, cfg['budget']) if cfg['budget']['use'] else None
+    single = cfg['choice']['single_price']
+    print(f'{q}식권 가격만 바꾸고 나머지는 현재 가격 그대로 / 예산 제약 ' + ('있음' if budget is not None else '없음'))
+    print('[수요곡선] 가격 / 구매자 / 학식 끼니 합계')
+    for p, buyers, meals in choice.demand(a, n0, prices, q, range(50000, 100001, 10000), single, budget):
+        print(f'  {p:,}원: {buyers}명, {meals:,}끼')
+    print(f'[가격탄력성] 현재 가격 {p0:,}원 기준, 중간점 방식')
+    for d in (0.01, 0.05, 0.10):
+        (pl, bl, ml), (ph, bh, mh) = choice.demand(a, n0, prices, q, (p0 * (1 - d), p0 * (1 + d)), single, budget)
+        print(f'  ±{d:.0%} ({pl:,}~{ph:,}원): 구매자 {bl}->{bh}명 탄력성 {choice.arc_elasticity(bl, bh, pl, ph):.2f}, '
+              f'학식 끼니 {ml:,}->{mh:,}끼 탄력성 {choice.arc_elasticity(ml, mh, pl, ph):.2f}')
+
+
 def main():
     p = argparse.ArgumentParser(prog='mealpersona')
     p.add_argument('--config', help='설정 파일 (기본: config.yaml)')
@@ -89,9 +108,11 @@ def main():
     c = sub.add_parser('choice', help='가격 넣고 학생별 선택 계산')
     c.add_argument('prices', nargs='*', help='식수=가격, 예: 20=70000 30=121500')
     sub.add_parser('segments', help='세그먼트 요약과 회귀')
+    d = sub.add_parser('demand', help='q식권 수요곡선과 가격탄력성')
+    d.add_argument('q', nargs='?', type=int, default=20, help='식권 식수 (기본 20)')
     args = p.parse_args()
     cfg = load_config(args.config)
-    {'build': cmd_build, 'choice': cmd_choice, 'segments': cmd_segments}[args.cmd](args, cfg)
+    {'build': cmd_build, 'choice': cmd_choice, 'segments': cmd_segments, 'demand': cmd_demand}[args.cmd](args, cfg)
 
 
 if __name__ == '__main__':

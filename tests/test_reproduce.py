@@ -71,3 +71,10 @@ def test_build_matches_csv():
     n0b, ab = persona.make_n0_a(students, coef, dept, **cfg['persona'])
     assert np.array_equal(n0b, n0.astype(int))
     assert np.array_equal(ab, a.astype(int))
+
+
+def test_demand_elasticity():
+    (pl, bl, ml), (ph, bh, mh) = choice.demand(a, n0, NOW, 20, (69300, 70700), SINGLE, BUDGET)
+    assert (bl, bh) == (2316, 2248)
+    assert round(choice.arc_elasticity(bl, bh, pl, ph), 2) == -1.49
+    assert round(choice.arc_elasticity(ml, mh, pl, ph), 2) == -1.38

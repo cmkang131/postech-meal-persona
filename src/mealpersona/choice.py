@@ -54,3 +54,19 @@ def share_table(rows, picks, key, groups):
         sub = [p for r, p in zip(rows, picks) if r[key] == g]
         out[g] = {c: 100 * sub.count(c) / len(sub) for c in sorted(set(sub))}
     return out
+
+
+def demand(a, n0, prices, q, grid, single_price=6000, budget=None):
+    """q식권 가격만 grid 값으로 바꿔 가며 q식권 구매자 수와 학식 끼니 합계를 센다. 시장 수요곡선."""
+    out = []
+    for p in grid:
+        pr = dict(prices)
+        pr[q] = int(round(p))
+        picks, eat = choose(a, n0, pr, single_price, budget)
+        out.append((pr[q], sum(1 for c in picks if c == f'{q}식권'), int(eat.sum())))
+    return out
+
+
+def arc_elasticity(q_lo, q_hi, p_lo, p_hi):
+    """중간점(호) 탄력성: 수량 변화율 / 가격 변화율, 둘 다 두 점의 평균 대비."""
+    return ((q_hi - q_lo) / ((q_hi + q_lo) / 2)) / ((p_hi - p_lo) / ((p_hi + p_lo) / 2))
