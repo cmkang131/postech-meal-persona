@@ -16,7 +16,7 @@
 import numpy as np
 
 
-def choose(a, n0, prices, single_price=6000, budget=None):
+def choose(a, n0, prices, single_price=4500, budget=None):
     """학생별 선택 이름 리스트와 학식으로 먹는 끼니 수를 돌려줌. budget은 학생별 월 식비(원)."""
     a = np.asarray(a, float)
     n0 = np.asarray(n0, float)
@@ -56,7 +56,7 @@ def share_table(rows, picks, key, groups):
     return out
 
 
-def demand(a, n0, prices, q, grid, single_price=6000, budget=None):
+def demand(a, n0, prices, q, grid, single_price=4500, budget=None):
     """q식권 가격만 grid 값으로 바꿔 가며 q식권 구매자 수와 학식 끼니 합계를 센다. 시장 수요곡선."""
     out = []
     for p in grid:
@@ -68,5 +68,8 @@ def demand(a, n0, prices, q, grid, single_price=6000, budget=None):
 
 
 def arc_elasticity(q_lo, q_hi, p_lo, p_hi):
-    """중간점(호) 탄력성: 수량 변화율 / 가격 변화율, 둘 다 두 점의 평균 대비."""
+    """중간점(호) 탄력성: 수량 변화율 / 가격 변화율, 둘 다 두 점의 평균 대비.
+    두 점 모두 수량이 0이면 계산할 수 없으니 nan을 돌려준다."""
+    if q_hi + q_lo == 0:
+        return float('nan')
     return ((q_hi - q_lo) / ((q_hi + q_lo) / 2)) / ((p_hi - p_lo) / ((p_hi + p_lo) / 2))

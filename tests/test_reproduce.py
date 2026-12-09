@@ -23,12 +23,12 @@ def test_population():
 
 def test_current_price_choice_no_budget():
     picks, _ = choice.choose(a, n0, NOW, SINGLE)
-    assert Counter(picks) == {'20식권': 2287, '미구매': 1324, '단품': 685}
+    assert Counter(picks) == {'단품': 2165, '20식권': 1977, '미구매': 154}
 
 
 def test_current_price_choice_with_budget():
     picks, _ = choice.choose(a, n0, NOW, SINGLE, BUDGET)
-    assert Counter(picks) == {'20식권': 2286, '미구매': 1324, '단품': 686}
+    assert Counter(picks) == {'단품': 2166, '20식권': 1976, '미구매': 154}
 
 
 def test_budget():
@@ -47,8 +47,8 @@ def test_never_over_budget():
 def test_residence_table():
     picks, _ = choice.choose(a, n0, NOW, SINGLE, BUDGET)
     t = choice.share_table(rows, picks, '거주', ['RC', '기숙사', '자취', '기혼'])
-    expect = {'RC': (74.8, 1.6, 23.6), '기숙사': (74.3, 7.3, 18.4),
-              '자취': (11.9, 36.0, 52.1), '기혼': (1.7, 37.8, 60.5)}
+    expect = {'RC': (70.0, 26.0, 4.0), '기숙사': (65.0, 33.6, 1.4),
+              '자취': (6.1, 87.9, 6.1), '기혼': (0.0, 90.7, 9.3)}
     for g, (t20, single, none) in expect.items():
         assert round(t[g].get('20식권', 0), 1) == t20
         assert round(t[g].get('단품', 0), 1) == single
@@ -75,6 +75,10 @@ def test_build_matches_csv():
 
 def test_demand_elasticity():
     (pl, bl, ml), (ph, bh, mh) = choice.demand(a, n0, NOW, 20, (69300, 70700), SINGLE, BUDGET)
-    assert (bl, bh) == (2316, 2248)
-    assert round(choice.arc_elasticity(bl, bh, pl, ph), 2) == -1.49
-    assert round(choice.arc_elasticity(ml, mh, pl, ph), 2) == -1.38
+    assert (bl, bh) == (2035, 1917)
+    assert round(choice.arc_elasticity(bl, bh, pl, ph), 2) == -2.99
+    assert round(choice.arc_elasticity(ml, mh, pl, ph), 2) == -1.61
+
+
+def test_elasticity_zero_buyers():
+    assert np.isnan(choice.arc_elasticity(0, 0, 100, 110))
